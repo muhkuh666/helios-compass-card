@@ -4,7 +4,7 @@
  *
  * Installation: siehe README.md
  */
-const CARD_VERSION = '1.20.0';
+const CARD_VERSION = '1.21.0';
 
 /* ---------- Sprache / Language ---------- */
 let LANG = 'de';
@@ -29,6 +29,7 @@ const I18N = {
     m_time: 'Zeit', m_energy: 'Ertrag', m_avg_power: 'Ø Leistung', m_shading: 'Schatten',
     lg_time: 'Zeitanteil je Leistungsklasse (Sonnenzeit)', lg_energy: 'Ertragsanteil je Leistungsklasse',
     sp_today: 'Heute', sp_summer: '21.6.', sp_winter: '21.12.',
+    oracle_today: 'Prognose heute', oracle_remaining: 'Prognose noch', oracle_note: 'pink gepunktet = Prognose', oracle_line: 'Prognose heute (Helios Oracle)',
     pv_power: 'PV-Leistung', total: 'Gesamt', power_of: '{name}-Leistung', today_of: '{name} heute', yield_today: 'Ertrag heute',
     sun_azimuth: 'Sonnenazimut', sun_elevation: 'Sonnenhöhe',
     err_config: 'Bitte "power_entity" oder "sources" angeben (z. B. sensor.pv_leistung).',
@@ -64,6 +65,7 @@ const I18N = {
     m_time: 'Time', m_energy: 'Yield', m_avg_power: 'Avg power', m_shading: 'Shading',
     lg_time: 'Share of sun time per power class', lg_energy: 'Share of yield per power class',
     sp_today: 'Today', sp_summer: 'Jun 21', sp_winter: 'Dec 21',
+    oracle_today: 'Forecast today', oracle_remaining: 'Forecast left', oracle_note: 'pink dotted = forecast', oracle_line: 'Forecast today (Helios Oracle)',
     pv_power: 'PV power', total: 'Total', power_of: '{name} power', today_of: '{name} today', yield_today: 'Yield today',
     sun_azimuth: 'Sun azimuth', sun_elevation: 'Sun elevation',
     err_config: 'Please set "power_entity" or "sources" (e.g. sensor.pv_power).',
@@ -182,6 +184,8 @@ const DEFAULTS = {
   moon_toggle: true, // ☾-Knopf in der Karte zum Ein-/Ausblenden von Mond und Mondbahn
   moon_path: false, // Mondbahn (aktueller bzw. nächster Durchgang) mit Auf- und Untergang
   power_style: 'both', // Ansicht Leistung: 'both' | 'line' | 'dots' | 'area' | 'bars'
+  oracle_entity: null, // Helios Oracle: Sensor „Leistung jetzt“ der Anlage → Prognose als Linie in der Ansicht Leistung
+  oracle_forecast: true, // Prognose-Linie zeigen (wenn oracle_entity gesetzt)
   sector_labels: false, // Werte an den Balkenspitzen anzeigen
   sector_labels_min: 20,
   label_toggle: true,
@@ -516,6 +520,47 @@ class HeliosCompassCard extends HTMLElement {
   _moonNow() {
     const { lat, lon } = this._location();
     return { ...moonData(new Date(), lat, lon), south: lat < 0 };
+  }
+
+  /* ---------- Helios Oracle ---------- */
+  _oracleForecast() {
+    const st = this._config.oracle_entity ? this._hass?.states[this._config.oracle_entity] : null;
+    const f = st?.attributes?.forecast;
+    if (!Array.isArray(f) || !f.length) return [];
+    const pts = f.map((p) => ({ t: new Date(p.t).getTime(), w: Number(p.w) || 0 })).filter((p) => isFinite(p.t)).sort((a, b) => a.t - b.t);
+    const step = pts.length > 1 ? pts[1].t - pts[0].t : 900e3;
+    return pts.map((p) => ({ ...p, step }));
+  }
+
+  _oracleEnergy(remainingOnly) {
+    const pts = this._oracleForecast();
+    if (!pts.length) return null;
+    const d0 = new Date();
+    d0.setHours(0, 0, 0, 0);
+    const from = remainingOnly ? Date.now() : d0.getTime();
+    const to = d0.getTime() + 86400e3;
+    return pts.reduce((acc, p) => acc + (p.w * Math.max(0, Math.min(p.t + p.step, to) - Math.max(p.t, from))) / 3600e3, 0);
+  }
+
+  _oracleTrace(rP) {
+    const c = this._config;
+    if (!c.oracle_entity || c.oracle_forecast === false) return '';
+    const d0 = new Date();
+    d0.setHours(0, 0, 0, 0);
+    const { lat, lon } = this._location();
+    const pts = this._oracleForecast()
+      .filter((p) => p.t >= d0.getTime() && p.t < d0.getTime() + 86400e3 && p.w > 0)
+      .map((p) => ({ ...p, ...sunPosition(new Date(p.t + p.step / 2), lat, lon) }))
+      .filter((p) => p.elevation > -1);
+    if (pts.length < 2) return '';
+    const xy = pts.map((p) => this._xy(p.azimuth, rP(p.w)));
+    const peak = pts.reduce((m, p) => (p.w > m.w ? p : m), pts[0]);
+    const [px, py] = this._xy(peak.azimuth, rP(peak.w));
+    const kwh = this._oracleEnergy(false);
+    const title = `<title>${t('oracle_line')}: ${kwh === null ? '–' : `${fmtNum(kwh / 1000, 1)} kWh`} · max. ${fmtPower(peak.w)}</title>`;
+    return `<g class="oracle"><polyline points="${xy.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')}" fill="none" stroke="#FF5FA2"
+      stroke-width="2.4" stroke-dasharray=".1 5" stroke-linecap="round" stroke-linejoin="round" opacity=".95">${title}</polyline>
+      <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2.8" fill="#FF5FA2" stroke="#fff" stroke-width=".6">${title}</circle></g>`;
   }
 
   _sunNow() {
@@ -934,6 +979,7 @@ class HeliosCompassCard extends HTMLElement {
       const cfg = c.corners[el.dataset.pos];
       const entityId = cfg?.entity || (['source', 'utilization'].includes(cfg?.type) ? this._src().entities[0]
         : cfg?.type === 'energy_today' ? (this._src().energy[0] || this._src().entities[0])
+          : cfg?.type?.startsWith('oracle_') ? c.oracle_entity
           : cfg?.type?.startsWith('moon_') ? (this._hass.states['sensor.moon_phase'] ? 'sensor.moon_phase' : null) : cfg?.type ? c.sun_entity : null);
       if (!entityId) return;
       this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId }, bubbles: true, composed: true }));
@@ -1540,8 +1586,9 @@ class HeliosCompassCard extends HTMLElement {
           }
         });
       }
+      lines += this._oracleTrace(rP);
       this.shadowRoot.querySelector('g.trace').innerHTML = svg + lines + dots;
-      if (note) note.textContent = vis.length ? t('note_power') : '';
+      if (note) note.textContent = vis.length ? t('note_power') + (c.oracle_entity && c.oracle_forecast !== false ? ` · ${t('oracle_note')}` : '') : '';
       this._legendShares(agg, 'time');
       this._renderStats(agg);
       this._renderError(agg);
@@ -1886,6 +1933,11 @@ class HeliosCompassCard extends HTMLElement {
       const u = this._utilization();
       return u === null ? '–' : `${fmtNum(u, cfg.decimals ?? (u < 10 ? 1 : 0))} %`;
     }
+    if (cfg.type === 'oracle_today' || cfg.type === 'oracle_remaining') {
+      const wh = this._oracleEnergy(cfg.type === 'oracle_remaining');
+      if (wh === null) return '–';
+      return `${fmtNum(wh / 1000, wh >= 10000 ? 1 : 2)}kWh`;
+    }
     if (cfg.type === 'energy_today') {
       const wh = this._todayEnergy();
       if (wh === null) return this._src().energy?.length ? '…' : '–';
@@ -1911,7 +1963,8 @@ class HeliosCompassCard extends HTMLElement {
     const allP = c.show_utilization ? c.sources.map((x) => this._livePower(x)).join(',') : '';
     const cellSig = c.areas.flatMap((a) => [...Object.values(a.cell_sensors || {}), normEnt(a.source)]).map((e) => this._hass.states[e]?.state).join(',');
     const sig = `${c.moon_marker !== 'none' ? Math.floor(Date.now() / 120000) : ''}|${cellSig}|${allP}|${this._showPaths}|${this._sourceId}|${sun.azimuth.toFixed(1)}|${sun.elevation.toFixed(1)}|${power}|${src.energy.map((e) => this._hass.states[e]?.state).join(',')}|`
-      + Object.values(c.corners).map((x) => (x?.entity ? this._hass.states[x.entity]?.state : '')).join('|');
+      + Object.values(c.corners).map((x) => (x?.entity ? this._hass.states[x.entity]?.state : '')).join('|')
+      + `|${c.oracle_entity ? this._hass.states[c.oracle_entity]?.last_updated || '' : ''}|${Math.floor(Date.now() / 300000)}`;
     if (!force && sig === this._sig) return;
     this._sig = sig;
 
@@ -1924,6 +1977,7 @@ class HeliosCompassCard extends HTMLElement {
         else if (cfg?.type?.startsWith('moon_')) lbl = t(cfg.type);
         else if (cfg?.type === 'utilization') lbl = c.sources.length > 1 && src.name ? t('util_of', { name: src.name }) : t('utilization');
         else if (cfg?.type === 'energy_today') lbl = c.sources.length > 1 && src.name ? t('today_of', { name: src.name }) : t('yield_today');
+        else if (cfg?.type === 'oracle_today' || cfg?.type === 'oracle_remaining') lbl = t(cfg.type);
         else lbl = cfg?.entity ? this._hass.states[cfg.entity]?.attributes.friendly_name : '';
       }
       el.querySelector('.lbl').textContent = lbl ?? '';
@@ -2041,6 +2095,7 @@ let CORNER_POS; let RANGE_OPTIONS; let LABELS; let HELPERS; let SECTIONS; let CO
 let SOURCE_SCHEMA; let MODULE_SCHEMA; let STOP_SCHEMA; let TOTAL_SCHEMA;
 
 const LABELS_EN = {
+  oracle_entity: 'Helios Oracle forecast (sensor “Power now” of the site)', oracle_forecast: 'Show the forecast line in the “Power” view',
   language: 'Language',
   source: 'Power sensor of this area (W or kW)', system: 'Belongs to system', g_rot: 'Grid rotation', g_w: 'Panel width', g_h: 'Panel height', g_x: 'Move grid ↔', g_y: 'Move grid ↕', cell_entity: 'Sensor for the next panel', area_labels: 'Labels on the areas', area_toggle: '▦ button on the card to show/hide the areas', area_summary: 'Summary row (power per area + total)',
   power_unit: 'Power unit (W/kW)', show_utilization: 'Utilization row (% per system)', utilization_base: 'Utilization based on',
@@ -2061,6 +2116,7 @@ const LABELS_EN = {
   season_overlay: 'Summer/Winter: other season dashed for comparison',
 };
 const HELPERS_EN = {
+  oracle_entity: 'From the Helios Oracle integration. Draws today\'s forecast as a dashed line in the “Power” view and enables the corner values “Forecast today/left”.',
   image_rotation: 'Positive = clockwise. Tip: in Google Maps north is up – that is how your house should be aligned.',
   image_offset_x: 'In % of the compass radius, so the house sits exactly in the center.',
   image_offset_y: 'In % of the compass radius, so the house sits exactly in the center.',
@@ -2086,6 +2142,7 @@ const num = (min, max, step, unit, mode = 'box') => ({ number: { min, max, step,
 const COLOR = { text: { type: 'color' } };
 
 LABELS = {
+  oracle_entity: 'Helios-Oracle-Prognose (Sensor „Leistung jetzt“ der Anlage)', oracle_forecast: 'Prognose-Linie in der Ansicht „Leistung“ zeigen',
   language: 'Sprache',
   source: 'Leistungssensor dieser Fläche (W oder kW)', system: 'Gehört zu Anlage', g_rot: 'Raster-Drehung', g_w: 'Modul-Breite', g_h: 'Modul-Höhe', g_x: 'Raster verschieben ↔', g_y: 'Raster verschieben ↕', cell_entity: 'Sensor für das nächste Modul', area_labels: 'Beschriftung auf den Flächen', area_toggle: '▦-Knopf in der Karte zum Ein-/Ausblenden der Flächen', area_summary: 'Summenzeile (Leistung je Fläche + Gesamt)',
   power_unit: 'Leistungseinheit (W/kW)', show_utilization: 'Auslastungszeile (% je Anlage)', utilization_base: 'Auslastung bezogen auf',
@@ -2142,6 +2199,7 @@ LABELS = {
 };
 
 HELPERS = {
+  oracle_entity: 'Aus der Integration Helios Oracle. Zeichnet die heutige Prognose als gestrichelte Linie in die Ansicht „Leistung“ und ermöglicht die Eckwerte „Prognose heute/noch“.',
   image_rotation: 'Positiv = im Uhrzeigersinn. Tipp: In Google Maps ist Norden oben – so soll dein Haus liegen.',
   image_offset_x: 'In % des Kompassradius, damit das Haus genau in der Mitte sitzt.',
   image_offset_y: 'In % des Kompassradius, damit das Haus genau in der Mitte sitzt.',
@@ -2183,6 +2241,8 @@ SECTIONS = [
       { value: 'clock', label: L('Uhr (Heatmap nach Uhrzeit)', 'Clock (heatmap by time of day)') },
       { value: 'areas', label: L('Flächen (nur Stränge im Bild, ohne Balken)', 'Areas (strings in the image only, no bars)') }] } } },
     { name: 'ranges', selector: { select: { multiple: true, mode: 'list', options: RANGE_OPTIONS } } },
+    { name: 'oracle_entity', selector: { entity: { domain: 'sensor', integration: 'helios_oracle' } } },
+    { name: 'oracle_forecast', selector: { boolean: {} } },
     { name: 'power_style', selector: { select: { mode: 'dropdown', options: [
       { value: 'both', label: L('Linie mit Punkten', 'Line with dots') }, { value: 'line', label: L('Nur Linie', 'Line only') },
       { value: 'dots', label: L('Nur Punkte', 'Dots only') }, { value: 'area', label: L('Fläche', 'Area') },
@@ -2270,6 +2330,8 @@ CORNER_SCHEMA = [
     { value: 'source', label: L('Leistung der gewählten Anlage', 'Power of the selected system') }, { value: 'energy_today', label: L('Ertrag heute der gewählten Anlage', 'Yield today of the selected system') },
     { value: 'total', label: L('Gesamtleistung aller Anlagen', 'Total power of all systems') },
     { value: 'utilization', label: L('Auslastung der gewählten Anlage (%)', 'Utilization of the selected system (%)') },
+    { value: 'oracle_today', label: L('Prognose heute (Helios Oracle)', 'Forecast today (Helios Oracle)') },
+    { value: 'oracle_remaining', label: L('Prognose noch heute (Helios Oracle)', 'Forecast left today (Helios Oracle)') },
     { value: 'entity', label: L('Beliebige Entität', 'Any entity') },
     { value: 'azimuth', label: L('Sonnenazimut', 'Sun azimuth') }, { value: 'elevation', label: L('Sonnenhöhe', 'Sun elevation') },
     { value: 'moon_phase', label: L('Mondphase', 'Moon phase') }, { value: 'moon_illum', label: L('Mond beleuchtet (%)', 'Moon illuminated (%)') },

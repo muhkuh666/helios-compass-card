@@ -1,21 +1,19 @@
 ## 🇬🇧 English
 
-### 🌙 New: Moon path
-- Draws the **path of the moon** across the sky – the current pass, or the next one if the moon is not up yet.
-- Hour marks (labeled every 3 hours), **☾↑ moonrise** and **☾↓ moonset** with time at the edge.
-- **☾ button on the card** to show/hide moon and moon path (`moon_toggle`).
-- New editor option under **🧭 Display**: *Draw moon path* (`moon_path`).
+### 🔮 New: Helios Oracle forecast
+- Pick the **Helios Oracle** forecast (sensor *Power now* of the site) under **Display** (`oracle_entity`) and today's **forecast** appears as a **pink dotted line** in the **Power** view – right next to your measured power, by sun direction.
+- New corner values **Forecast today** and **Forecast left** (`oracle_today`, `oracle_remaining`) – tap them to open the forecast.
+- Requires the integration [Helios Oracle](https://github.com/muhkuh666/helios-oracle).
 
 ---
 
 ## 🇩🇪 Deutsch
 
-### 🌙 Neu: Mondbahn
-- Zeichnet die **Bahn des Monds** – den aktuellen oder den nächsten Durchgang.
-- Stundenmarken, **☾↑ Mondaufgang** und **☾↓ Monduntergang** mit Uhrzeit am Rand.
-- **☾-Knopf in der Karte** zum Ein-/Ausblenden von Mond und Mondbahn (`moon_toggle`).
-- Neue Editor-Option unter **🧭 Darstellung**: *Mondbahn zeichnen* (`moon_path`).
+### 🔮 Neu: Helios-Oracle-Prognose
+- Unter **Darstellung** die **Helios-Oracle**-Prognose wählen (Sensor *Leistung jetzt* der Anlage, `oracle_entity`) – die heutige **Prognose** erscheint als **pink gepunktete Linie** in der Ansicht **Leistung**, direkt neben deiner gemessenen Leistung, nach Sonnenrichtung.
+- Neue Eckwerte **Prognose heute** und **Prognose noch** (`oracle_today`, `oracle_remaining`) – antippen öffnet die Prognose.
+- Benötigt die Integration [Helios Oracle](https://github.com/muhkuh666/helios-oracle).
 
 ---
 
-☕ Gefällt dir die Karte? / Like the card? [Buy me a coffee](https://buymeacoffee.com/muhkuh666)
+☕ [Buy me a coffee](https://buymeacoffee.com/muhkuh666)

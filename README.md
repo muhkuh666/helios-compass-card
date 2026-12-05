@@ -56,6 +56,19 @@ The card calculates the sun position for the history from your Home Assistant lo
 
 ---
 
+
+## 🔮 Helios Oracle forecast
+With the integration [Helios Oracle](https://github.com/muhkuh666/helios-oracle) the card shows today's PV forecast as a pink dotted line in the **Power** view, and two extra corner values: *Forecast today* and *Forecast left*.
+
+```yaml
+oracle_entity: sensor.helios_oracle_power_now
+corners:
+  top_right: { type: oracle_today }
+  bottom_right: { type: oracle_remaining }
+```
+
+<p align="center"><img src="images/oracle.png" width="420" alt="Helios Oracle forecast in the Power view"></p>
+
 ## Installation
 
 ### Via HACS (recommended)

@@ -56,6 +56,19 @@ Den Sonnenstand für den Verlauf berechnet die Karte aus dem Standort deines Hom
 
 ---
 
+
+## 🔮 Helios-Oracle-Prognose
+Mit der Integration [Helios Oracle](https://github.com/muhkuh666/helios-oracle) zeigt die Karte die heutige PV-Prognose als pink gepunktete Linie in der Ansicht **Leistung** sowie zwei zusätzliche Eckwerte: *Prognose heute* und *Prognose noch*.
+
+```yaml
+oracle_entity: sensor.helios_oracle_leistung_jetzt
+corners:
+  top_right: { type: oracle_today }
+  bottom_right: { type: oracle_remaining }
+```
+
+<p align="center"><img src="images/oracle.png" width="420" alt="Helios-Oracle-Prognose in der Ansicht Leistung"></p>
+
 ## Installation
 
 ### Über HACS (empfohlen)
