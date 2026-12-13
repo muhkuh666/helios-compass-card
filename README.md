@@ -490,7 +490,7 @@ Defaults: top left shows the power of the selected system, top right the sun azi
 | `refresh_interval` | `300` | reload the history every x seconds |
 | `latitude` / `longitude` | HA location | override the location |
 | `language` | `auto` | card language: `auto` (like Home Assistant), `en` or `de` |
-| `theme` | `auto` | Color scheme: `auto` (follows the HA theme), `dark` or `light` (applies to this card only) |
+| `theme` | `auto` | Colour scheme: `auto` (HA theme), `light`, `dark`, `gold`, `aurora`, `ember`, `inferno`, `muspel`, `frost` (light), `glacier` (blue frost), `midnight` – applies to this card only |
 | `unit_factor` | automatic | conversion factor to W, only for unusual units |
 
 ---
