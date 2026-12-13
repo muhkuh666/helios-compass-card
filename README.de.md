@@ -490,6 +490,7 @@ Die Standardbelegung: oben links die Leistung der gewählten Anlage, oben rechts
 | `refresh_interval` | `300` | Verlauf neu laden alle x Sekunden |
 | `latitude` / `longitude` | HA-Standort | Standort überschreiben |
 | `language` | `auto` | Sprache der Karte: `auto` (wie Home Assistant), `de` oder `en` |
+| `theme` | `auto` | Farbschema: `auto` (folgt dem HA-Theme), `dark` (dunkel) oder `light` (hell) – gilt nur für diese Karte |
 | `unit_factor` | automatisch | Umrechnungsfaktor auf W, nur nötig bei ungewöhnlichen Einheiten |
 
 ---

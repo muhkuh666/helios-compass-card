@@ -4,7 +4,19 @@
  *
  * Installation: siehe README.md
  */
-const CARD_VERSION = '1.21.0';
+const CARD_VERSION = '1.22.0';
+
+/* Farbschema: auto = HA-Theme, dark/light = fest nur für diese Karte */
+function compassThemeCss(t) {
+  if (t === "dark")
+    return `:host{--primary-text-color:#e6e8eb;--secondary-text-color:#9aa3ad;--card-background-color:#1c2026;--ha-card-background:#1c2026;--divider-color:rgba(255,255,255,.12);--secondary-background-color:#262b33;color-scheme:dark}
+      ha-card{background:#1c2026 !important;color:#e6e8eb}`;
+  if (t === "light")
+    return `:host{--primary-text-color:#1d2229;--secondary-text-color:#6b7480;--card-background-color:#ffffff;--ha-card-background:#ffffff;--divider-color:rgba(0,0,0,.1);--secondary-background-color:#eef0f3;color-scheme:light}
+      ha-card{background:#ffffff !important;color:#1d2229}`;
+  return "";
+}
+
 
 /* ---------- Sprache / Language ---------- */
 let LANG = 'de';
@@ -196,6 +208,7 @@ const DEFAULTS = {
   energy_display: 'absolute', // Ansicht Ertrag: 'absolute' (kWh je Richtung) | 'percent'
   get total_name() { return t('total'); },
   language: 'auto', // 'auto' | 'de' | 'en'
+  theme: 'auto', // 'auto' | 'dark' | 'light'
 };
 
 const defaultCorners = () => ({
@@ -813,6 +826,7 @@ class HeliosCompassCard extends HTMLElement {
     this.shadowRoot.innerHTML = `
       <style>
         :host { display:block; }
+        ${compassThemeCss(c.theme)}
         ha-card { padding: 12px 14px 12px; overflow:hidden; height:100%; box-sizing:border-box; }
         .top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px 8px; margin-bottom:2px; }
         .title { font-size: 1.25em; color: var(--primary-text-color); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
@@ -2097,6 +2111,7 @@ let SOURCE_SCHEMA; let MODULE_SCHEMA; let STOP_SCHEMA; let TOTAL_SCHEMA;
 const LABELS_EN = {
   oracle_entity: 'Helios Oracle forecast (sensor “Power now” of the site)', oracle_forecast: 'Show the forecast line in the “Power” view',
   language: 'Language',
+  theme: 'Color scheme',
   source: 'Power sensor of this area (W or kW)', system: 'Belongs to system', g_rot: 'Grid rotation', g_w: 'Panel width', g_h: 'Panel height', g_x: 'Move grid ↔', g_y: 'Move grid ↕', cell_entity: 'Sensor for the next panel', area_labels: 'Labels on the areas', area_toggle: '▦ button on the card to show/hide the areas', area_summary: 'Summary row (power per area + total)',
   power_unit: 'Power unit (W/kW)', show_utilization: 'Utilization row (% per system)', utilization_base: 'Utilization based on',
   sun_marker: 'Sun marker', sun_marker_position: 'Sun marker position', sun_marker_color: 'Sun marker color', moon_marker: 'Moon marker', moon_marker_position: 'Moon marker position', moon_marker_color: 'Color of the lit moon', moon_below_horizon: 'Show moon below the horizon (faded)', moon_path: 'Draw moon path (with moonrise/moonset)', moon_toggle: '☾ button on the card to show/hide the moon',
@@ -2144,6 +2159,7 @@ const COLOR = { text: { type: 'color' } };
 LABELS = {
   oracle_entity: 'Helios-Oracle-Prognose (Sensor „Leistung jetzt“ der Anlage)', oracle_forecast: 'Prognose-Linie in der Ansicht „Leistung“ zeigen',
   language: 'Sprache',
+  theme: 'Farbschema',
   source: 'Leistungssensor dieser Fläche (W oder kW)', system: 'Gehört zu Anlage', g_rot: 'Raster-Drehung', g_w: 'Modul-Breite', g_h: 'Modul-Höhe', g_x: 'Raster verschieben ↔', g_y: 'Raster verschieben ↕', cell_entity: 'Sensor für das nächste Modul', area_labels: 'Beschriftung auf den Flächen', area_toggle: '▦-Knopf in der Karte zum Ein-/Ausblenden der Flächen', area_summary: 'Summenzeile (Leistung je Fläche + Gesamt)',
   power_unit: 'Leistungseinheit (W/kW)', show_utilization: 'Auslastungszeile (% je Anlage)', utilization_base: 'Auslastung bezogen auf',
   sun_marker: 'Sonnenmarker', sun_marker_position: 'Position des Sonnenmarkers', sun_marker_color: 'Farbe des Sonnenmarkers', moon_marker: 'Mondmarker', moon_marker_position: 'Position des Mondmarkers', moon_marker_color: 'Farbe des beleuchteten Monds', moon_below_horizon: 'Mond auch unter dem Horizont zeigen (blass)', moon_path: 'Mondbahn zeichnen (mit Auf- und Untergang)', moon_toggle: '☾-Knopf in der Karte zum Ein-/Ausblenden des Monds',
@@ -2322,6 +2338,8 @@ SECTIONS = [
     { name: 'unit_factor', selector: num(0.000001, 1000000, 0.000001) },
     { name: 'language', selector: { select: { mode: 'dropdown', options: [
       { value: 'auto', label: L('Automatisch', 'Automatic') }, { value: 'de', label: 'Deutsch' }, { value: 'en', label: 'English' }] } } },
+    { name: 'theme', selector: { select: { mode: 'dropdown', options: [
+      { value: 'auto', label: L('Automatisch (HA-Theme)', 'Automatic (HA theme)') }, { value: 'dark', label: L('Dunkel', 'Dark') }, { value: 'light', label: L('Hell', 'Light') }] } } },
   ] },
 ];
 
